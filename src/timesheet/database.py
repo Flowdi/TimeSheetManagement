@@ -168,6 +168,17 @@ class Database:
                     raise ValueError("Die Datenbanksicherung hat die Integritätsprüfung nicht bestanden.")
         return target
 
+    @staticmethod
+    def _backup_integrity(path: Path) -> str:
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as connection:
+                integrity = connection.execute("PRAGMA quick_check").fetchone()[0]
+                if integrity == "ok":
+                    connection.execute("SELECT id FROM users LIMIT 1").fetchone()
+                return integrity
+        except sqlite3.DatabaseError:
+            return "unreadable"
+
     def daily_backup(self, directory: Path | str, backup_date: date | None = None):
         """Create at most one verified automatic backup for a calendar day."""
         backup_date = backup_date or date.today()
@@ -175,9 +186,8 @@ class Database:
         backup_directory.mkdir(parents=True, exist_ok=True)
         target = backup_directory / f"timesheet-auto-{backup_date:%Y%m%d}.db"
         if target.exists():
-            with closing(sqlite3.connect(target)) as connection:
-                if connection.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-                    raise ValueError("Die vorhandene automatische Sicherung ist beschädigt.")
+            if self._backup_integrity(target) != "ok":
+                raise ValueError("Die vorhandene automatische Sicherung ist ungültig oder beschädigt.")
             return target, False
         return self.backup(target), True
 
@@ -213,11 +223,7 @@ class Database:
                 ).date()
             except ValueError:
                 continue
-            try:
-                with closing(sqlite3.connect(path)) as connection:
-                    integrity = connection.execute("PRAGMA quick_check").fetchone()[0]
-            except sqlite3.DatabaseError:
-                integrity = "unreadable"
+            integrity = Database._backup_integrity(path)
             backups.append({
                 "path": path,
                 "name": path.name,
