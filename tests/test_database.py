@@ -4,6 +4,7 @@ import unittest
 from contextlib import closing
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 from timesheet.database import Database
 
@@ -29,6 +30,23 @@ class DatabaseBackupTests(unittest.TestCase):
         with closing(sqlite3.connect(target)) as connection:
             self.assertEqual(connection.execute("SELECT details FROM audit_log").fetchone()[0], "Sicherungsinhalt")
             self.assertEqual(connection.execute("PRAGMA quick_check").fetchone()[0], "ok")
+
+    def test_failed_backup_can_be_retried_at_same_path(self):
+        target = self.root / "backup.db"
+        with patch.object(self.db, "_backup_integrity", return_value="unreadable"):
+            with self.assertRaisesRegex(ValueError, "Integritätsprüfung"):
+                self.db.backup(target)
+        self.assertFalse(target.exists())
+        self.assertEqual(self.db.backup(target), target)
+
+    def test_empty_daily_backup_is_reported_as_invalid(self):
+        day = date(2026, 12, 1)
+        target = self.root / "timesheet-auto-20261201.db"
+        target.touch()
+        with self.assertRaisesRegex(ValueError, "ungültig"):
+            self.db.daily_backup(self.root, day)
+        self.assertEqual(self.db.automatic_backups(self.root)[0]["integrity"], "unreadable")
+        self.assertEqual(target.stat().st_size, 0)
 
     def test_backup_rejects_source_and_existing_file(self):
         with self.assertRaisesRegex(ValueError, "aktive Datenbank"):

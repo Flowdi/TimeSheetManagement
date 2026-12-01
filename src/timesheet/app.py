@@ -3,6 +3,7 @@ from __future__ import annotations
 import calendar
 import os
 import re
+import sqlite3
 import threading
 import tkinter as tk
 from datetime import date, datetime
@@ -134,7 +135,7 @@ class TimeSheetApp(tk.Tk):
                 self.backup_status = f"Automatische Sicherung erstellt: {result['target']}"
             else:
                 self.backup_status = f"Heutige Sicherung bereits vorhanden: {result['target']}"
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, sqlite3.Error) as exc:
             self.backup_status = f"Automatische Sicherung fehlgeschlagen: {exc}"
 
     def clear(self):
