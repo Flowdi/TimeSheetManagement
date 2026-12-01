@@ -160,12 +160,15 @@ class Database:
         # Exclusive creation also prevents a file created concurrently from being overwritten.
         with target.open("xb"):
             pass
-        with self.connect() as source:
-            with closing(sqlite3.connect(target)) as backup_connection:
-                source.backup(backup_connection)
-                result = backup_connection.execute("PRAGMA quick_check").fetchone()[0]
-                if result != "ok":
-                    raise ValueError("Die Datenbanksicherung hat die Integritätsprüfung nicht bestanden.")
+        try:
+            with self.connect() as source:
+                with closing(sqlite3.connect(target)) as backup_connection:
+                    source.backup(backup_connection)
+            if self._backup_integrity(target) != "ok":
+                raise ValueError("Die Datenbanksicherung hat die Integritätsprüfung nicht bestanden.")
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
         return target
 
     @staticmethod
