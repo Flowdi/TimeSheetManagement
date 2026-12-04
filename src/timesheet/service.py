@@ -902,6 +902,10 @@ class TimeSheetService:
         first = date(year, month, 1)
         next_month = date(year + (month == 12), 1 if month == 12 else month + 1, 1)
         now = datetime.now().astimezone()
+        statutory_holidays = augsburg_holidays(year)
+        holiday_count = sum(first <= day < next_month and day.weekday() < 5
+                            for day in statutory_holidays)
+        scheduled_days = count_weekdays(first, next_month - timedelta(days=1)) - holiday_count
         result = []
         for user in self.list_users():
             if not user["active"]:
@@ -944,14 +948,6 @@ class TimeSheetService:
                 first <= violation.work_date < next_month
                 for violation in rest_period_violations(rest_events)
             )
-            holiday_dates = {
-                day for day in augsburg_holidays(year)
-                if first <= day < next_month and day.weekday() < 5
-            }
-            scheduled_days = (
-                count_weekdays(first, next_month - timedelta(days=1))
-                - len(holiday_dates)
-            )
             absence_total = sum(absence_days.values())
             target_minutes = (
                 max(0, scheduled_days - absence_total) * user["daily_target_minutes"]
@@ -965,7 +961,7 @@ class TimeSheetService:
                 "work_minutes": work_minutes,
                 "overtime_minutes": sum(s.overtime_minutes for s in summaries),
                 "scheduled_days": scheduled_days,
-                "statutory_holiday_days": len(holiday_dates),
+                "statutory_holiday_days": holiday_count,
                 "target_minutes": target_minutes,
                 "monthly_balance_minutes": work_minutes - target_minutes,
                 "warning_days": sum(bool(s.warnings) for s in summaries),
