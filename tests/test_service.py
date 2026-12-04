@@ -31,6 +31,19 @@ class ServiceTests(unittest.TestCase):
         self.assertIsNotNone(self.user)
         self.assertIsNone(self.service.authenticate("anna", "falsch"))
 
+    def test_monthly_report_does_not_count_future_hours_in_open_shift(self):
+        from unittest.mock import patch
+
+        start = datetime(2026, 12, 4, 8).astimezone()
+        now = datetime(2026, 12, 4, 10).astimezone()
+        self.service.record_event(self.user["id"], "work_start", start)
+
+        with patch("timesheet.service.datetime", wraps=datetime) as clock:
+            clock.now.return_value = now
+            rows = self.service.report(2026, 12)
+
+        self.assertEqual(rows[0]["work_minutes"], 120)
+
     def test_break_reminder_warns_before_and_after_six_hours(self):
         events = [{"event_type": "work_start", "occurred_at": "2026-11-02T08:00:00+01:00"}]
         upcoming = break_reminder(
