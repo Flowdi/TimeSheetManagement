@@ -901,18 +901,28 @@ class TimeSheetService:
         prefix = f"{year:04d}-{month:02d}"
         first = date(year, month, 1)
         next_month = date(year + (month == 12), 1 if month == 12 else month + 1, 1)
+        now = datetime.now().astimezone()
+        statutory_holidays = augsburg_holidays(year)
+        holiday_count = sum(first <= day < next_month and day.weekday() < 5
+                            for day in statutory_holidays)
+        scheduled_days = count_weekdays(first, next_month - timedelta(days=1)) - holiday_count
         result = []
         for user in self.list_users():
             if not user["active"]:
                 continue
-            rows = self.db.rows("SELECT * FROM time_events WHERE user_id=? AND substr(occurred_at,1,7)=? ORDER BY occurred_at", (user["id"],prefix))
+            rows = self.db.rows(
+                """SELECT * FROM time_events
+                   WHERE user_id=? AND occurred_at>=? AND occurred_at<?
+                   ORDER BY occurred_at,id""",
+                (user["id"], prefix, next_month.isoformat()),
+            )
             grouped = {}
             for row in rows:
                 grouped.setdefault(row["occurred_at"][:10], []).append(row)
             summaries = [
                 summarize_events(
                     events,
-                    datetime.fromisoformat(day + "T23:59:59").astimezone(),
+                    min(now, datetime.fromisoformat(day + "T23:59:59").astimezone()),
                     user["daily_target_minutes"],
                 )
                 for day, events in grouped.items()
@@ -926,21 +936,17 @@ class TimeSheetService:
                    ORDER BY occurred_at,id""",
                 (
                     user["id"],
-                    datetime.combine(first - timedelta(days=1), time.min).astimezone().isoformat(),
+                    (
+                        datetime.combine(first - timedelta(days=1), time.min)
+                        .astimezone().isoformat()
+                        if first > date.min else first.isoformat()
+                    ),
                     datetime.combine(next_month, time.min).astimezone().isoformat(),
                 ),
             )
             rest_violations = sum(
                 first <= violation.work_date < next_month
                 for violation in rest_period_violations(rest_events)
-            )
-            holiday_dates = {
-                day for day in augsburg_holidays(year)
-                if first <= day < next_month and day.weekday() < 5
-            }
-            scheduled_days = (
-                count_weekdays(first, next_month - timedelta(days=1))
-                - len(holiday_dates)
             )
             absence_total = sum(absence_days.values())
             target_minutes = (
@@ -955,7 +961,7 @@ class TimeSheetService:
                 "work_minutes": work_minutes,
                 "overtime_minutes": sum(s.overtime_minutes for s in summaries),
                 "scheduled_days": scheduled_days,
-                "statutory_holiday_days": len(holiday_dates),
+                "statutory_holiday_days": holiday_count,
                 "target_minutes": target_minutes,
                 "monthly_balance_minutes": work_minutes - target_minutes,
                 "warning_days": sum(bool(s.warnings) for s in summaries),
@@ -1022,7 +1028,12 @@ class TimeSheetService:
         next_month = date(year + (month == 12), 1 if month == 12 else month + 1, 1)
         days = {absence_type: set() for absence_type in ABSENCE_LABELS}
         statutory_holidays = set(augsburg_holidays(year))
-        for row in self.db.rows("SELECT absence_type,start_date,end_date FROM absence_requests WHERE user_id=? AND status='approved'", (user_id,)):
+        rows = self.db.rows(
+            """SELECT absence_type,start_date,end_date FROM absence_requests
+               WHERE user_id=? AND status='approved' AND start_date<? AND end_date>=?""",
+            (user_id, next_month.isoformat(), first.isoformat()),
+        )
+        for row in rows:
             current, end = max(date.fromisoformat(row["start_date"]), first), min(date.fromisoformat(row["end_date"]), next_month - timedelta(days=1))
             while current <= end:
                 if current.weekday() < 5 and current not in statutory_holidays:

@@ -210,6 +210,9 @@ betroffenen Datenbank erstellt und fachkundig geprüft werden.
 - lokale Systemdiagnose für Datenbank, Antragsbestand und Sync-Warteschlange
 - automatische Sicherungen mit Integritätsübersicht und CSV-Inventar kontrollieren
 - Monatsauswertung je Mitarbeiter
+- laufende Arbeitsblöcke am aktuellen Tag bis zum Zeitpunkt der Auswertung
+  zählen. Offene Buchungen an vergangenen Tagen werden weiterhin bis zum
+  jeweiligen Tagesende berechnet.
 - gesamte erfasste Arbeitszeit
 - Überstunden- beziehungsweise Minusstundensaldo
 - Soll-Arbeitstage von Montag bis Freitag und daraus berechnete Monatssollzeit

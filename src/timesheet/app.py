@@ -1342,16 +1342,17 @@ class TimeSheetApp(tk.Tk):
             rows = refresh()
             if rows is None:
                 return
+            report_year, report_month = int(year.get()), int(month.get())
             path = filedialog.asksaveasfilename(
                 title="Monatsauswertung exportieren",
                 defaultextension=".csv",
-                initialfile=f"zeiterfassung-{year.get()}-{str(month.get()).zfill(2)}.csv",
+                initialfile=f"zeiterfassung-{report_year:04d}-{report_month:02d}.csv",
                 filetypes=(("CSV-Dateien", "*.csv"), ("Alle Dateien", "*.*")),
             )
             if not path:
                 return
             try:
-                content = monthly_report_csv(rows, int(year.get()), int(month.get()))
+                content = monthly_report_csv(rows, report_year, report_month)
                 Path(path).write_text(content, encoding="utf-8-sig", newline="")
                 messagebox.showinfo("CSV-Export", "Die Monatsauswertung wurde gespeichert.")
             except (OSError, TypeError, ValueError) as exc:
