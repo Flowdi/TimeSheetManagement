@@ -901,6 +901,7 @@ class TimeSheetService:
         prefix = f"{year:04d}-{month:02d}"
         first = date(year, month, 1)
         next_month = date(year + (month == 12), 1 if month == 12 else month + 1, 1)
+        now = datetime.now().astimezone()
         result = []
         for user in self.list_users():
             if not user["active"]:
@@ -912,7 +913,7 @@ class TimeSheetService:
             summaries = [
                 summarize_events(
                     events,
-                    datetime.fromisoformat(day + "T23:59:59").astimezone(),
+                    min(now, datetime.fromisoformat(day + "T23:59:59").astimezone()),
                     user["daily_target_minutes"],
                 )
                 for day, events in grouped.items()
