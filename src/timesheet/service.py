@@ -906,7 +906,12 @@ class TimeSheetService:
         for user in self.list_users():
             if not user["active"]:
                 continue
-            rows = self.db.rows("SELECT * FROM time_events WHERE user_id=? AND substr(occurred_at,1,7)=? ORDER BY occurred_at", (user["id"],prefix))
+            rows = self.db.rows(
+                """SELECT * FROM time_events
+                   WHERE user_id=? AND occurred_at>=? AND occurred_at<?
+                   ORDER BY occurred_at,id""",
+                (user["id"], prefix, next_month.isoformat()),
+            )
             grouped = {}
             for row in rows:
                 grouped.setdefault(row["occurred_at"][:10], []).append(row)
