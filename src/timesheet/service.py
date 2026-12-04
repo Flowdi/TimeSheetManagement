@@ -1028,7 +1028,12 @@ class TimeSheetService:
         next_month = date(year + (month == 12), 1 if month == 12 else month + 1, 1)
         days = {absence_type: set() for absence_type in ABSENCE_LABELS}
         statutory_holidays = set(augsburg_holidays(year))
-        for row in self.db.rows("SELECT absence_type,start_date,end_date FROM absence_requests WHERE user_id=? AND status='approved'", (user_id,)):
+        rows = self.db.rows(
+            """SELECT absence_type,start_date,end_date FROM absence_requests
+               WHERE user_id=? AND status='approved' AND start_date<? AND end_date>=?""",
+            (user_id, next_month.isoformat(), first.isoformat()),
+        )
+        for row in rows:
             current, end = max(date.fromisoformat(row["start_date"]), first), min(date.fromisoformat(row["end_date"]), next_month - timedelta(days=1))
             while current <= end:
                 if current.weekday() < 5 and current not in statutory_holidays:
