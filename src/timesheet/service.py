@@ -927,7 +927,11 @@ class TimeSheetService:
                    ORDER BY occurred_at,id""",
                 (
                     user["id"],
-                    datetime.combine(first - timedelta(days=1), time.min).astimezone().isoformat(),
+                    (
+                        datetime.combine(first - timedelta(days=1), time.min)
+                        .astimezone().isoformat()
+                        if first > date.min else first.isoformat()
+                    ),
                     datetime.combine(next_month, time.min).astimezone().isoformat(),
                 ),
             )
