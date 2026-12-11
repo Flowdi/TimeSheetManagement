@@ -54,6 +54,8 @@ class ServiceTests(unittest.TestCase):
         )
         self.assertEqual(upcoming.level, "upcoming")
         self.assertEqual(upcoming.continuous_minutes, 330)
+        later = break_reminder(events, datetime.fromisoformat("2026-11-02T13:55:00+01:00"))
+        self.assertIn("spätestens 5 Minuten", later.message)
         self.assertEqual(overdue.level, "overdue")
         self.assertEqual(overdue.continuous_minutes, 360)
 
