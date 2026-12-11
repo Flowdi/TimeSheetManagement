@@ -461,11 +461,11 @@ class TimeSheetApp(tk.Tk):
 
         reminder_settings = BreakReminderSettings.from_settings(self.settings.load())
         reminder_enabled = tk.BooleanVar(value=reminder_settings.enabled)
-        reminder_notice = tk.IntVar(value=reminder_settings.notice_minutes)
+        reminder_notice = tk.StringVar(value=str(reminder_settings.notice_minutes))
 
         def save_reminder_setting():
             try:
-                notice = reminder_notice.get()
+                notice = int(reminder_notice.get())
             except (ValueError, tk.TclError):
                 notice = 0
             if not 5 <= notice <= 60:
@@ -474,11 +474,13 @@ class TimeSheetApp(tk.Tk):
                     "Der Vorwarnzeitraum muss zwischen 5 und 60 Minuten liegen.",
                 )
                 return
-            self.settings.update(
-                break_reminders_enabled=reminder_enabled.get(),
-                break_reminder_notice_minutes=notice,
-            )
-            self._shown_break_reminder = None
+            try:
+                self.settings.update(
+                    break_reminders_enabled=reminder_enabled.get(),
+                    break_reminder_notice_minutes=notice,
+                )
+            except OSError as exc:
+                messagebox.showerror("Pausenerinnerungen", f"Speichern fehlgeschlagen: {exc}")
 
         ttk.Separator(tab, orient="horizontal").grid(
             row=7, column=0, columnspan=2, sticky="ew", pady=(28, 16)
