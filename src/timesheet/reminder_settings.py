@@ -15,7 +15,7 @@ class BreakReminderSettings:
             enabled = True
         try:
             notice_minutes = int(settings.get("break_reminder_notice_minutes", 30))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             notice_minutes = 30
         if not 5 <= notice_minutes <= 60:
             notice_minutes = 30
