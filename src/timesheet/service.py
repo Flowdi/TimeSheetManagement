@@ -81,7 +81,7 @@ def break_reminder(
         return BreakReminder(
             "upcoming",
             continuous_minutes,
-            f"In spätestens {upcoming_notice_minutes} Minuten sollte eine Pause beginnen.",
+            f"In spätestens {6 * 60 - continuous_minutes} Minuten sollte eine Pause beginnen.",
         )
     return None
 
