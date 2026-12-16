@@ -684,29 +684,24 @@ class TimeSheetApp(tk.Tk):
         ttk.Button(
             admin_actions, text="Systemdiagnose", command=self.show_system_diagnostics
         ).pack(side="left", padx=(8, 0))
-        backup_settings = self.settings.load()
+        backup_settings = BackupPolicy.from_settings(
+            self.settings.load(), app_data_dir() / "backups"
+        )
         backup_box = ttk.LabelFrame(tab, text="Automatische Sicherungen", padding=10)
         backup_box.pack(fill="x", pady=(12, 0))
-        backup_enabled = tk.BooleanVar(
-            value=backup_settings.get("automatic_backup_enabled", True)
-        )
+        backup_enabled = tk.BooleanVar(value=backup_settings.enabled)
         ttk.Checkbutton(
             backup_box, text="Tägliche Sicherung aktivieren", variable=backup_enabled
         ).grid(row=0, column=0, columnspan=2, sticky="w")
         ttk.Label(backup_box, text="Ordner").grid(row=1, column=0, sticky="w", pady=(8, 0))
         backup_directory = ttk.Entry(backup_box, width=55)
-        backup_directory.insert(
-            0,
-            backup_settings.get(
-                "automatic_backup_directory", str(app_data_dir() / "backups")
-            ),
-        )
+        backup_directory.insert(0, str(backup_settings.directory))
         backup_directory.grid(row=2, column=0, sticky="ew", padx=(0, 8))
         ttk.Label(backup_box, text="Anzahl Sicherungen").grid(
             row=1, column=2, sticky="w", pady=(8, 0)
         )
         backup_retention = ttk.Spinbox(backup_box, from_=1, to=3650, width=8)
-        backup_retention.set(backup_settings.get("automatic_backup_retention", 14))
+        backup_retention.set(backup_settings.retention_count)
         backup_retention.grid(row=2, column=2, sticky="w")
 
         def choose_backup_directory():
