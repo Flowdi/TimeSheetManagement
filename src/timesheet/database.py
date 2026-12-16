@@ -188,6 +188,8 @@ class Database:
         backup_directory = Path(directory)
         backup_directory.mkdir(parents=True, exist_ok=True)
         target = backup_directory / f"timesheet-auto-{backup_date:%Y%m%d}.db"
+        if target.is_symlink() or target.resolve() == self.path.resolve():
+            raise ValueError("Das Ziel der automatischen Sicherung ist kein eigenständiger Sicherungspfad.")
         if target.exists():
             if self._backup_integrity(target) != "ok":
                 raise ValueError("Die vorhandene automatische Sicherung ist ungültig oder beschädigt.")
