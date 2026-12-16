@@ -42,6 +42,13 @@ class BackupPolicyTests(unittest.TestCase):
         self.assertEqual(policy.retention_count, 14)
 
     def test_running_policy_creates_backup_and_reports_repeat(self):
+        configured = BackupPolicy.from_settings(
+            {"automatic_backup_directory": "  backups  ", "automatic_backup_retention": 2.5},
+            Path("default"),
+        )
+        self.assertEqual(configured.directory, Path("backups"))
+        self.assertEqual(configured.retention_count, 14)
+
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             database = Database(root / "timesheet.db")
