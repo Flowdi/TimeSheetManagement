@@ -167,7 +167,10 @@ Kalendertag im lokalen Unterordner `backups` erstellt. Im Administrationsbereich
 können Zielordner, Aktivierung und Aufbewahrungsanzahl angepasst werden. Nach
 einer erfolgreichen Sicherung werden nur ältere Dateien mit dem eindeutigen
 Namensmuster `timesheet-auto-YYYYMMDD.db` über der gewählten Grenze entfernt;
-andere Dateien bleiben unangetastet. Standardmäßig werden 14 Sicherungen
+die acht Ziffern müssen ein gültiges Datum bilden. Die Übersicht und die
+Aufbewahrungsrotation berücksichtigen reguläre Dateien mit diesem Namen. Die
+Rotation überspringt die aktive Datenbank.
+Standardmäßig werden 14 Sicherungen
 aufbewahrt. Fehler beim Backup verhindern den Programmstart nicht und werden im
 Administrationsbereich angezeigt.
 

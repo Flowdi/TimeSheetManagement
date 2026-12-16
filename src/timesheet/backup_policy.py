@@ -16,10 +16,13 @@ class BackupPolicy:
         if not isinstance(enabled, bool):
             enabled = True
         raw_directory = settings.get("automatic_backup_directory", "")
-        directory = Path(raw_directory) if isinstance(raw_directory, str) and raw_directory.strip() else default_directory
+        directory = default_directory
+        if isinstance(raw_directory, str) and raw_directory.strip():
+            directory = Path(raw_directory.strip())
+        raw_retention = settings.get("automatic_backup_retention", 14)
         try:
-            retention = int(settings.get("automatic_backup_retention", 14))
-        except (TypeError, ValueError):
+            retention = int(raw_retention) if type(raw_retention) in (str, int) else 14
+        except ValueError:
             retention = 14
         if not 1 <= retention <= 3650:
             retention = 14

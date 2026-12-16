@@ -188,6 +188,8 @@ class Database:
         backup_directory = Path(directory)
         backup_directory.mkdir(parents=True, exist_ok=True)
         target = backup_directory / f"timesheet-auto-{backup_date:%Y%m%d}.db"
+        if target.is_symlink() or target.resolve() == self.path.resolve():
+            raise ValueError("Das Ziel der automatischen Sicherung ist kein eigenständiger Sicherungspfad.")
         if target.exists():
             if self._backup_integrity(target) != "ok":
                 raise ValueError("Die vorhandene automatische Sicherung ist ungültig oder beschädigt.")
@@ -195,21 +197,31 @@ class Database:
         return self.backup(target), True
 
     @staticmethod
-    def prune_daily_backups(directory: Path | str, retain: int = 14):
+    def _dated_backup_files(directory: Path | str):
+        for path in Path(directory).glob("timesheet-auto-*.db"):
+            stamp = path.stem.removeprefix("timesheet-auto-")
+            if len(stamp) != 8 or not stamp.isascii() or not stamp.isdecimal():
+                continue
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                backup_date = datetime.strptime(stamp, "%Y%m%d").date()
+            except ValueError:
+                continue
+            yield backup_date, path
+
+    def prune_daily_backups(self, directory: Path | str, retain: int = 14):
         try:
             retain = int(retain)
         except (TypeError, ValueError) as error:
             raise ValueError("Die Aufbewahrungsanzahl muss eine ganze Zahl sein.") from error
         if not 1 <= retain <= 3650:
             raise ValueError("Es müssen zwischen 1 und 3650 Sicherungen aufbewahrt werden.")
-        candidates = []
-        for path in Path(directory).glob("timesheet-auto-*.db"):
-            try:
-                backup_date = datetime.strptime(path.stem.removeprefix("timesheet-auto-"), "%Y%m%d")
-            except ValueError:
-                continue
-            candidates.append((backup_date, path))
-        candidates.sort(reverse=True)
+        active_path = self.path.resolve()
+        candidates = sorted(
+            (item for item in self._dated_backup_files(directory) if item[1].resolve() != active_path),
+            reverse=True,
+        )
         removed = []
         for _, path in candidates[retain:]:
             path.unlink()
@@ -219,13 +231,7 @@ class Database:
     @staticmethod
     def automatic_backups(directory: Path | str):
         backups = []
-        for path in Path(directory).glob("timesheet-auto-*.db"):
-            try:
-                backup_date = datetime.strptime(
-                    path.stem.removeprefix("timesheet-auto-"), "%Y%m%d"
-                ).date()
-            except ValueError:
-                continue
+        for backup_date, path in Database._dated_backup_files(directory):
             integrity = Database._backup_integrity(path)
             backups.append({
                 "path": path,
