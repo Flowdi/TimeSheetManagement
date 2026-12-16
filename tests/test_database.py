@@ -87,6 +87,23 @@ class DatabaseBackupTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.db.prune_daily_backups(self.root, retain=0)
 
+    def test_inventory_and_rotation_ignore_noncanonical_files_and_directories(self):
+        older = self.root / "timesheet-auto-2026111.db"
+        older.touch()
+        directory = self.root / "timesheet-auto-20261102.db"
+        directory.mkdir()
+        target, _ = self.db.daily_backup(self.root, date(2026, 12, 16))
+
+        self.assertEqual(self.db.prune_daily_backups(self.root, retain=1), [])
+        self.assertEqual([item["name"] for item in self.db.automatic_backups(self.root)], [target.name])
+        self.assertTrue(older.is_file())
+        self.assertTrue(directory.is_dir())
+
+    def test_daily_backup_rejects_live_database_with_backup_filename(self):
+        database = Database(self.root / "timesheet-auto-20261216.db")
+        with self.assertRaisesRegex(ValueError, "Sicherungspfad"):
+            database.daily_backup(self.root, date(2026, 12, 16))
+
     def test_automatic_backup_inventory_reports_integrity_and_ignores_other_files(self):
         directory = self.root / "automatic"
         self.db.daily_backup(directory, date(2026, 10, 29))
