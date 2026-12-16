@@ -103,6 +103,9 @@ class DatabaseBackupTests(unittest.TestCase):
         database = Database(self.root / "timesheet-auto-20261216.db")
         with self.assertRaisesRegex(ValueError, "Sicherungspfad"):
             database.daily_backup(self.root, date(2026, 12, 16))
+        database.daily_backup(self.root, date(2026, 12, 17))
+        self.assertEqual(database.prune_daily_backups(self.root, retain=1), [])
+        self.assertTrue(database.path.is_file())
 
     def test_automatic_backup_inventory_reports_integrity_and_ignores_other_files(self):
         directory = self.root / "automatic"

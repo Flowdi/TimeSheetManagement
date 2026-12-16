@@ -210,15 +210,18 @@ class Database:
                 continue
             yield backup_date, path
 
-    @staticmethod
-    def prune_daily_backups(directory: Path | str, retain: int = 14):
+    def prune_daily_backups(self, directory: Path | str, retain: int = 14):
         try:
             retain = int(retain)
         except (TypeError, ValueError) as error:
             raise ValueError("Die Aufbewahrungsanzahl muss eine ganze Zahl sein.") from error
         if not 1 <= retain <= 3650:
             raise ValueError("Es müssen zwischen 1 und 3650 Sicherungen aufbewahrt werden.")
-        candidates = sorted(Database._dated_backup_files(directory), reverse=True)
+        active_path = self.path.resolve()
+        candidates = sorted(
+            (item for item in self._dated_backup_files(directory) if item[1].resolve() != active_path),
+            reverse=True,
+        )
         removed = []
         for _, path in candidates[retain:]:
             path.unlink()
