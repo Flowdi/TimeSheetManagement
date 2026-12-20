@@ -9,15 +9,21 @@ class SettingsStore:
     def __init__(self, path: Path):
         self.path = path
 
-    def load(self) -> dict:
+    def _read(self) -> dict:
         try:
             value = json.loads(self.path.read_text(encoding="utf-8"))
             return value if isinstance(value, dict) else {}
-        except (OSError, ValueError, TypeError):
+        except (FileNotFoundError, ValueError):
+            return {}
+
+    def load(self) -> dict:
+        try:
+            return self._read()
+        except OSError:
             return {}
 
     def update(self, **values) -> dict:
-        settings = self.load()
+        settings = self._read()
         settings.update(values)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = None
