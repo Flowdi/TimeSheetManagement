@@ -155,8 +155,11 @@ class TimeSheetApp(tk.Tk):
 
     def set_theme(self, display_name: str):
         self.theme_name = "light" if display_name.lower().startswith("hell") else "dark"
-        self.settings.update(theme=self.theme_name)
         self.apply_theme()
+        try:
+            self.settings.update(theme=self.theme_name)
+        except OSError as exc:
+            messagebox.showerror("Design-Einstellungen", f"Speichern fehlgeschlagen: {exc}")
 
     def apply_theme(self):
         colors = THEMES[self.theme_name]
