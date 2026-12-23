@@ -852,7 +852,7 @@ class TimeSheetService:
         where = " WHERE " + " AND ".join(conditions) if conditions else ""
         return self.db.rows(
             "SELECT c.*,u.display_name FROM correction_requests c JOIN users u ON u.id=c.user_id"
-            + where + " ORDER BY c.created_at DESC", params,
+            + where + " ORDER BY c.created_at DESC,c.id DESC", params,
         )
 
     def review_correction(self, request_id, admin_id, status):
