@@ -783,7 +783,10 @@ class TimeSheetService:
 
     def request_correction(self, user_id, work_date, start, end, break_minutes, reason):
         self._require_active_user(user_id)
-        work_day = date.fromisoformat(work_date)
+        try:
+            work_day = date.fromisoformat(work_date.strip())
+        except (AttributeError, ValueError) as error:
+            raise ValueError("Bitte das Korrekturdatum im Format JJJJ-MM-TT eingeben.") from error
         start_time = time.fromisoformat(start)
         end_time = time.fromisoformat(end)
         start_at = datetime.combine(work_day, start_time)
