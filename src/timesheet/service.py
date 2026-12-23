@@ -787,8 +787,11 @@ class TimeSheetService:
             work_day = date.fromisoformat(work_date.strip())
         except (AttributeError, ValueError) as error:
             raise ValueError("Bitte das Korrekturdatum im Format JJJJ-MM-TT eingeben.") from error
-        start_time = time.fromisoformat(start)
-        end_time = time.fromisoformat(end)
+        try:
+            start_time = datetime.strptime(start.strip(), "%H:%M").time()
+            end_time = datetime.strptime(end.strip(), "%H:%M").time()
+        except (AttributeError, ValueError) as error:
+            raise ValueError("Bitte Beginn und Ende als Uhrzeit im Format HH:MM eingeben.") from error
         start_at = datetime.combine(work_day, start_time)
         end_at = datetime.combine(work_day, end_time)
         if end_at <= start_at:
