@@ -797,6 +797,8 @@ class TimeSheetService:
         if end_at <= start_at:
             raise ValueError("Das Arbeitsende muss nach dem Arbeitsbeginn liegen.")
         try:
+            if type(break_minutes) not in (int, str):
+                raise ValueError
             pause = int(break_minutes)
         except (TypeError, ValueError) as error:
             raise ValueError("Die Pausenzeit muss als ganze Minutenzahl angegeben werden.") from error
