@@ -705,10 +705,15 @@ class TimeSheetService:
         self._require_active_user(user_id)
         if absence_type not in ABSENCE_LABELS:
             raise ValueError("Unbekannte Abwesenheitsart.")
-        start, end = date.fromisoformat(start_date), date.fromisoformat(end_date)
+        try:
+            start = date.fromisoformat(start_date.strip())
+            end = date.fromisoformat(end_date.strip())
+        except (AttributeError, ValueError) as error:
+            raise ValueError("Bitte Beginn und Ende als Datum im Format JJJJ-MM-TT eingeben.") from error
         if end < start:
             raise ValueError("Das Enddatum liegt vor dem Startdatum.")
         with self.db.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
             overlap = con.execute(
                 """SELECT id FROM absence_requests
                    WHERE user_id=? AND status IN ('pending','approved')
@@ -744,7 +749,7 @@ class TimeSheetService:
         where = " WHERE " + " AND ".join(conditions) if conditions else ""
         return self.db.rows(
             "SELECT a.*,u.display_name FROM absence_requests a JOIN users u ON u.id=a.user_id"
-            + where + " ORDER BY a.created_at DESC", params,
+            + where + " ORDER BY a.created_at DESC,a.id DESC", params,
         )
 
     def review_absence(self, request_id, admin_id, status):
@@ -778,14 +783,22 @@ class TimeSheetService:
 
     def request_correction(self, user_id, work_date, start, end, break_minutes, reason):
         self._require_active_user(user_id)
-        work_day = date.fromisoformat(work_date)
-        start_time = time.fromisoformat(start)
-        end_time = time.fromisoformat(end)
+        try:
+            work_day = date.fromisoformat(work_date.strip())
+        except (AttributeError, ValueError) as error:
+            raise ValueError("Bitte das Korrekturdatum im Format JJJJ-MM-TT eingeben.") from error
+        try:
+            start_time = datetime.strptime(start.strip(), "%H:%M").time()
+            end_time = datetime.strptime(end.strip(), "%H:%M").time()
+        except (AttributeError, ValueError) as error:
+            raise ValueError("Bitte Beginn und Ende als Uhrzeit im Format HH:MM eingeben.") from error
         start_at = datetime.combine(work_day, start_time)
         end_at = datetime.combine(work_day, end_time)
         if end_at <= start_at:
             raise ValueError("Das Arbeitsende muss nach dem Arbeitsbeginn liegen.")
         try:
+            if type(break_minutes) not in (int, str):
+                raise ValueError
             pause = int(break_minutes)
         except (TypeError, ValueError) as error:
             raise ValueError("Die Pausenzeit muss als ganze Minutenzahl angegeben werden.") from error
@@ -839,7 +852,7 @@ class TimeSheetService:
         where = " WHERE " + " AND ".join(conditions) if conditions else ""
         return self.db.rows(
             "SELECT c.*,u.display_name FROM correction_requests c JOIN users u ON u.id=c.user_id"
-            + where + " ORDER BY c.created_at DESC", params,
+            + where + " ORDER BY c.created_at DESC,c.id DESC", params,
         )
 
     def review_correction(self, request_id, admin_id, status):
