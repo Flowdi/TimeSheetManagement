@@ -17,6 +17,16 @@ from timesheet.service import (
 
 
 class ServiceTests(unittest.TestCase):
+    def test_correction_rejects_unrepresentable_times_and_breaks(self):
+        user_id = self.user["id"]
+        for start in ("08:00:30", "08:00+02:00"):
+            with self.subTest(start=start), self.assertRaisesRegex(ValueError, "HH:MM"):
+                self.service.request_correction(user_id, "2026-09-03", start, "16:30", 30, "Nachtrag")
+        for pause in (True, 30.5):
+            with self.subTest(pause=pause), self.assertRaisesRegex(ValueError, "Minutenzahl"):
+                self.service.request_correction(user_id, "2026-09-03", "08:00", "16:30", pause, "Nachtrag")
+        self.assertEqual(self.service.list_corrections(user_id), [])
+
     def test_absence_dates_accept_surrounding_whitespace(self):
         self.service.request_absence(self.user["id"], "vacation", " 2026-09-01 ", "2026-09-02 ")
         self.assertEqual(self.service.list_absences(self.user["id"])[0]["start_date"], "2026-09-01")
