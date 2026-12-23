@@ -749,7 +749,7 @@ class TimeSheetService:
         where = " WHERE " + " AND ".join(conditions) if conditions else ""
         return self.db.rows(
             "SELECT a.*,u.display_name FROM absence_requests a JOIN users u ON u.id=a.user_id"
-            + where + " ORDER BY a.created_at DESC", params,
+            + where + " ORDER BY a.created_at DESC,a.id DESC", params,
         )
 
     def review_absence(self, request_id, admin_id, status):
