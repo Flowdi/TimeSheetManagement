@@ -713,6 +713,7 @@ class TimeSheetService:
         if end < start:
             raise ValueError("Das Enddatum liegt vor dem Startdatum.")
         with self.db.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
             overlap = con.execute(
                 """SELECT id FROM absence_requests
                    WHERE user_id=? AND status IN ('pending','approved')
