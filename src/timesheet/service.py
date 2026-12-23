@@ -705,7 +705,11 @@ class TimeSheetService:
         self._require_active_user(user_id)
         if absence_type not in ABSENCE_LABELS:
             raise ValueError("Unbekannte Abwesenheitsart.")
-        start, end = date.fromisoformat(start_date), date.fromisoformat(end_date)
+        try:
+            start = date.fromisoformat(start_date.strip())
+            end = date.fromisoformat(end_date.strip())
+        except (AttributeError, ValueError) as error:
+            raise ValueError("Bitte Beginn und Ende als Datum im Format JJJJ-MM-TT eingeben.") from error
         if end < start:
             raise ValueError("Das Enddatum liegt vor dem Startdatum.")
         with self.db.connect() as con:
