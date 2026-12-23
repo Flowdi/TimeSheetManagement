@@ -17,6 +17,12 @@ from timesheet.service import (
 
 
 class ServiceTests(unittest.TestCase):
+    def test_absence_dates_accept_surrounding_whitespace(self):
+        self.service.request_absence(self.user["id"], "vacation", " 2026-09-01 ", "2026-09-02 ")
+        self.assertEqual(self.service.list_absences(self.user["id"])[0]["start_date"], "2026-09-01")
+        with self.assertRaisesRegex(ValueError, "JJJJ-MM-TT"):
+            self.service.request_absence(self.user["id"], "vacation", "31.09.2026", "2026-10-01")
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.db = Database(Path(self.temp.name) / "test.db")
