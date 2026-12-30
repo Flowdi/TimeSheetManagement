@@ -961,10 +961,11 @@ class TimeSheetService:
                     datetime.combine(next_month, time.min).astimezone().isoformat(),
                 ),
             )
-            rest_violations = sum(
-                first <= violation.work_date < next_month
+            rest_violations = len({
+                violation.work_date
                 for violation in rest_period_violations(rest_events)
-            )
+                if first <= violation.work_date < next_month
+            })
             absence_total = sum(absence_days.values())
             target_minutes = (
                 max(0, scheduled_days - absence_total) * user["daily_target_minutes"]
