@@ -599,6 +599,7 @@ class TimeSheetService:
 
     def mark_sync_failure(self, user_id: int, day: date, error: str):
         with self.db.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
             row = con.execute(
                 "SELECT attempts FROM sync_queue WHERE user_id=? AND work_date=?",
                 (user_id, day.isoformat()),
