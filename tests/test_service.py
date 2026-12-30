@@ -17,6 +17,36 @@ from timesheet.service import (
 
 
 class ServiceTests(unittest.TestCase):
+    def test_weekday_count_accepts_the_maximum_date(self):
+        self.assertEqual(count_weekdays(date(9999, 12, 27), date.max), 5)
+
+    def test_odd_work_minutes_survive_correction_approval(self):
+        self.service.create_user("admin", "Admin", "Sicher123!", "admin")
+        admin = self.service.authenticate("admin", "Sicher123!")
+        user_id = self.user["id"]
+        self.service.request_correction(user_id, "2026-10-05", "08:00", "16:31", 30, "Nachtrag")
+        request = self.service.list_corrections(user_id)[0]
+        self.service.review_correction(request["id"], admin["id"], "approved")
+        summary = summarize_events(self.service.events_for_day(user_id, date(2026, 10, 5)))
+        self.assertEqual((summary.work_minutes, summary.break_minutes), (481, 30))
+
+    def test_earlier_booking_is_rejected_without_writing(self):
+        user_id = self.user["id"]
+        day = date(2026, 10, 5)
+        self.service.record_event(user_id, "work_start", datetime(2026, 10, 5, 9))
+        with self.assertRaisesRegex(ValueError, "vor der letzten Buchung"):
+            self.service.record_event(user_id, "break_start", datetime(2026, 10, 5, 8))
+        events = self.service.events_for_day(user_id, day)
+        self.assertEqual([event["event_type"] for event in events], ["work_start"])
+        self.assertIsNotNone(datetime.fromisoformat(events[0]["occurred_at"]).utcoffset())
+
+    def test_booking_uses_recorded_date_at_midnight(self):
+        user_id = self.user["id"]
+        start = datetime.fromisoformat("2026-10-05T00:00:00+05:00")
+        self.service.record_event(user_id, "work_start", start)
+        self.assertEqual(len(self.service.events_for_day(user_id, start.date())), 1)
+        self.assertEqual(self.service.events_for_day(user_id, date(2026, 10, 4)), [])
+
     def test_correction_rejects_unrepresentable_times_and_breaks(self):
         user_id = self.user["id"]
         for start in ("08:00:30", "08:00+02:00"):

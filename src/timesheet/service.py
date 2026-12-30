@@ -97,13 +97,8 @@ def required_break_minutes(work_minutes: int) -> int:
 def count_weekdays(start: date, end: date) -> int:
     if end < start:
         return 0
-    count = 0
-    current = start
-    while current <= end:
-        if current.weekday() < 5:
-            count += 1
-        current += timedelta(days=1)
-    return count
+    weeks, remainder = divmod((end - start).days + 1, 7)
+    return weeks * 5 + sum((start.weekday() + offset) % 7 < 5 for offset in range(remainder))
 
 
 def rest_period_violations(events, minimum_minutes: int = 11 * 60):
@@ -537,17 +532,25 @@ class TimeSheetService:
     def record_event(self, user_id: int, event_type: str, occurred_at: datetime | None = None):
         self._require_active_user(user_id)
         occurred_at = occurred_at or datetime.now().astimezone()
+        if occurred_at.utcoffset() is None:
+            occurred_at = occurred_at.astimezone()
         day = occurred_at.date().isoformat()
-        events = self.events_for_day(user_id, occurred_at.date())
-        last = events[-1]["event_type"] if events else None
-        expected = EXPECTED_NEXT.get(last)
-        if event_type == "work_end" and last in {"work_start", "break_end"}:
-            pass
-        elif event_type != expected:
-            raise ValueError(f"Aktion nicht möglich. Erwartet: {EVENT_LABELS.get(expected, 'Arbeitsbeginn')}.")
         with self.db.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             self._require_open_day(con, occurred_at.date())
+            previous = con.execute(
+                """SELECT event_type,occurred_at FROM time_events
+                   WHERE user_id=? AND occurred_at>=? AND occurred_at<?
+                   ORDER BY occurred_at DESC,id DESC LIMIT 1""",
+                (user_id, day + "T", day + "T24"),
+            ).fetchone()
+            last = previous["event_type"] if previous else None
+            expected = EXPECTED_NEXT[last]
+            can_finish = event_type == "work_end" and last in {"work_start", "break_end"}
+            if event_type != expected and not can_finish:
+                raise ValueError(f"Aktion nicht möglich. Erwartet: {EVENT_LABELS[expected]}.")
+            if previous and occurred_at < datetime.fromisoformat(previous["occurred_at"]):
+                raise ValueError("Die Buchung liegt vor der letzten Buchung dieses Tages.")
             con.execute(
                 "INSERT INTO time_events(user_id,event_type,occurred_at) VALUES(?,?,?)",
                 (user_id, event_type, occurred_at.isoformat(timespec="seconds")),
@@ -583,7 +586,7 @@ class TimeSheetService:
             f"""SELECT q.*,u.display_name,u.username,u.role,u.active
                 FROM sync_queue q JOIN users u ON u.id=q.user_id
                 WHERE {where} AND u.active=1
-                ORDER BY q.updated_at""",
+                ORDER BY q.updated_at,q.id""",
             parameters,
         )
 
@@ -596,6 +599,7 @@ class TimeSheetService:
 
     def mark_sync_failure(self, user_id: int, day: date, error: str):
         with self.db.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
             row = con.execute(
                 "SELECT attempts FROM sync_queue WHERE user_id=? AND work_date=?",
                 (user_id, day.isoformat()),
@@ -660,8 +664,8 @@ class TimeSheetService:
                 raise ValueError("Dieser Sync-Fehler ist nicht mehr offen.")
 
     def events_for_day(self, user_id: int, day: date):
-        start = datetime.combine(day, time.min).astimezone().isoformat()
-        end = datetime.combine(day + timedelta(days=1), time.min).astimezone().isoformat()
+        start = day.isoformat() + "T"
+        end = start + "24"
         return self.db.rows(
             "SELECT * FROM time_events WHERE user_id=? AND occurred_at>=? AND occurred_at<? ORDER BY occurred_at,id",
             (user_id, start, end),
@@ -878,12 +882,13 @@ class TimeSheetService:
                 start = datetime.fromisoformat(f"{row['work_date']}T{row['proposed_start']}").astimezone()
                 end = datetime.fromisoformat(f"{row['work_date']}T{row['proposed_end']}").astimezone()
                 replaced_events = con.execute(
-                    "DELETE FROM time_events WHERE user_id=? AND date(occurred_at)=?",
+                    "DELETE FROM time_events WHERE user_id=? AND substr(occurred_at,1,10)=?",
                     (row["user_id"], row["work_date"]),
                 ).rowcount
                 events = [("work_start", start)]
                 if row["proposed_break_minutes"]:
-                    break_start = start + (end - start - timedelta(minutes=row["proposed_break_minutes"])) / 2
+                    working_minutes = int((end - start).total_seconds() // 60) - row["proposed_break_minutes"]
+                    break_start = start + timedelta(minutes=working_minutes // 2)
                     break_end = break_start + timedelta(minutes=row["proposed_break_minutes"])
                     events.extend((("break_start", break_start), ("break_end", break_end)))
                 events.append(("work_end", end))
@@ -950,17 +955,16 @@ class TimeSheetService:
                 (
                     user["id"],
                     (
-                        datetime.combine(first - timedelta(days=1), time.min)
-                        .astimezone().isoformat()
-                        if first > date.min else first.isoformat()
+                        date.fromordinal(max(first.toordinal() - 1, 1)).isoformat()
                     ),
-                    datetime.combine(next_month, time.min).astimezone().isoformat(),
+                    next_month.isoformat(),
                 ),
             )
-            rest_violations = sum(
-                first <= violation.work_date < next_month
+            rest_violations = len({
+                violation.work_date
                 for violation in rest_period_violations(rest_events)
-            )
+                if first <= violation.work_date < next_month
+            })
             absence_total = sum(absence_days.values())
             target_minutes = (
                 max(0, scheduled_days - absence_total) * user["daily_target_minutes"]
