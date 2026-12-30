@@ -552,6 +552,8 @@ class TimeSheetService:
             can_finish = event_type == "work_end" and last in {"work_start", "break_end"}
             if event_type != expected and not can_finish:
                 raise ValueError(f"Aktion nicht möglich. Erwartet: {EVENT_LABELS[expected]}.")
+            if previous and occurred_at < datetime.fromisoformat(previous["occurred_at"]):
+                raise ValueError("Die Buchung liegt vor der letzten Buchung dieses Tages.")
             con.execute(
                 "INSERT INTO time_events(user_id,event_type,occurred_at) VALUES(?,?,?)",
                 (user_id, event_type, occurred_at.isoformat(timespec="seconds")),
