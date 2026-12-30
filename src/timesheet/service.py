@@ -878,7 +878,7 @@ class TimeSheetService:
                 start = datetime.fromisoformat(f"{row['work_date']}T{row['proposed_start']}").astimezone()
                 end = datetime.fromisoformat(f"{row['work_date']}T{row['proposed_end']}").astimezone()
                 replaced_events = con.execute(
-                    "DELETE FROM time_events WHERE user_id=? AND date(occurred_at)=?",
+                    "DELETE FROM time_events WHERE user_id=? AND substr(occurred_at,1,10)=?",
                     (row["user_id"], row["work_date"]),
                 ).rowcount
                 events = [("work_start", start)]
