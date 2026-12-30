@@ -97,13 +97,8 @@ def required_break_minutes(work_minutes: int) -> int:
 def count_weekdays(start: date, end: date) -> int:
     if end < start:
         return 0
-    count = 0
-    current = start
-    while current <= end:
-        if current.weekday() < 5:
-            count += 1
-        current += timedelta(days=1)
-    return count
+    weeks, remainder = divmod((end - start).days + 1, 7)
+    return weeks * 5 + sum((start.weekday() + offset) % 7 < 5 for offset in range(remainder))
 
 
 def rest_period_violations(events, minimum_minutes: int = 11 * 60):
