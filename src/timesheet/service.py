@@ -586,7 +586,7 @@ class TimeSheetService:
             f"""SELECT q.*,u.display_name,u.username,u.role,u.active
                 FROM sync_queue q JOIN users u ON u.id=q.user_id
                 WHERE {where} AND u.active=1
-                ORDER BY q.updated_at""",
+                ORDER BY q.updated_at,q.id""",
             parameters,
         )
 
