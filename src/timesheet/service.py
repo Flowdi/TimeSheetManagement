@@ -886,7 +886,8 @@ class TimeSheetService:
                 ).rowcount
                 events = [("work_start", start)]
                 if row["proposed_break_minutes"]:
-                    break_start = start + (end - start - timedelta(minutes=row["proposed_break_minutes"])) / 2
+                    working_minutes = int((end - start).total_seconds() // 60) - row["proposed_break_minutes"]
+                    break_start = start + timedelta(minutes=working_minutes // 2)
                     break_end = break_start + timedelta(minutes=row["proposed_break_minutes"])
                     events.extend((("break_start", break_start), ("break_end", break_end)))
                 events.append(("work_end", end))
