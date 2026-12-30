@@ -538,16 +538,20 @@ class TimeSheetService:
         self._require_active_user(user_id)
         occurred_at = occurred_at or datetime.now().astimezone()
         day = occurred_at.date().isoformat()
-        events = self.events_for_day(user_id, occurred_at.date())
-        last = events[-1]["event_type"] if events else None
-        expected = EXPECTED_NEXT.get(last)
-        if event_type == "work_end" and last in {"work_start", "break_end"}:
-            pass
-        elif event_type != expected:
-            raise ValueError(f"Aktion nicht möglich. Erwartet: {EVENT_LABELS.get(expected, 'Arbeitsbeginn')}.")
         with self.db.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             self._require_open_day(con, occurred_at.date())
+            previous = con.execute(
+                """SELECT event_type,occurred_at FROM time_events
+                   WHERE user_id=? AND occurred_at>=? AND occurred_at<?
+                   ORDER BY occurred_at DESC,id DESC LIMIT 1""",
+                (user_id, day + "T", day + "T24"),
+            ).fetchone()
+            last = previous["event_type"] if previous else None
+            expected = EXPECTED_NEXT[last]
+            can_finish = event_type == "work_end" and last in {"work_start", "break_end"}
+            if event_type != expected and not can_finish:
+                raise ValueError(f"Aktion nicht möglich. Erwartet: {EVENT_LABELS[expected]}.")
             con.execute(
                 "INSERT INTO time_events(user_id,event_type,occurred_at) VALUES(?,?,?)",
                 (user_id, event_type, occurred_at.isoformat(timespec="seconds")),
