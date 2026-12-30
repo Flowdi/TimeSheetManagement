@@ -17,6 +17,9 @@ from timesheet.service import (
 
 
 class ServiceTests(unittest.TestCase):
+    def test_weekday_count_accepts_the_maximum_date(self):
+        self.assertEqual(count_weekdays(date(9999, 12, 27), date.max), 5)
+
     def test_odd_work_minutes_survive_correction_approval(self):
         self.service.create_user("admin", "Admin", "Sicher123!", "admin")
         admin = self.service.authenticate("admin", "Sicher123!")
