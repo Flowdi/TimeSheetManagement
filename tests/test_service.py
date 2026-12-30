@@ -17,6 +17,16 @@ from timesheet.service import (
 
 
 class ServiceTests(unittest.TestCase):
+    def test_odd_work_minutes_survive_correction_approval(self):
+        self.service.create_user("admin", "Admin", "Sicher123!", "admin")
+        admin = self.service.authenticate("admin", "Sicher123!")
+        user_id = self.user["id"]
+        self.service.request_correction(user_id, "2026-10-05", "08:00", "16:31", 30, "Nachtrag")
+        request = self.service.list_corrections(user_id)[0]
+        self.service.review_correction(request["id"], admin["id"], "approved")
+        summary = summarize_events(self.service.events_for_day(user_id, date(2026, 10, 5)))
+        self.assertEqual((summary.work_minutes, summary.break_minutes), (481, 30))
+
     def test_earlier_booking_is_rejected_without_writing(self):
         user_id = self.user["id"]
         day = date(2026, 10, 5)
