@@ -537,6 +537,8 @@ class TimeSheetService:
     def record_event(self, user_id: int, event_type: str, occurred_at: datetime | None = None):
         self._require_active_user(user_id)
         occurred_at = occurred_at or datetime.now().astimezone()
+        if occurred_at.utcoffset() is None:
+            occurred_at = occurred_at.astimezone()
         day = occurred_at.date().isoformat()
         with self.db.connect() as con:
             con.execute("BEGIN IMMEDIATE")
