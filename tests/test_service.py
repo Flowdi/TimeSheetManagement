@@ -17,6 +17,13 @@ from timesheet.service import (
 
 
 class ServiceTests(unittest.TestCase):
+    def test_booking_uses_recorded_date_at_midnight(self):
+        user_id = self.user["id"]
+        start = datetime.fromisoformat("2026-10-05T00:00:00+05:00")
+        self.service.record_event(user_id, "work_start", start)
+        self.assertEqual(len(self.service.events_for_day(user_id, start.date())), 1)
+        self.assertEqual(self.service.events_for_day(user_id, date(2026, 10, 4)), [])
+
     def test_correction_rejects_unrepresentable_times_and_breaks(self):
         user_id = self.user["id"]
         for start in ("08:00:30", "08:00+02:00"):
