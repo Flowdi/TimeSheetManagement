@@ -954,11 +954,9 @@ class TimeSheetService:
                 (
                     user["id"],
                     (
-                        datetime.combine(first - timedelta(days=1), time.min)
-                        .astimezone().isoformat()
-                        if first > date.min else first.isoformat()
+                        date.fromordinal(max(first.toordinal() - 1, 1)).isoformat()
                     ),
-                    datetime.combine(next_month, time.min).astimezone().isoformat(),
+                    next_month.isoformat(),
                 ),
             )
             rest_violations = len({
