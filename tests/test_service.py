@@ -17,6 +17,16 @@ from timesheet.service import (
 
 
 class ServiceTests(unittest.TestCase):
+    def test_earlier_booking_is_rejected_without_writing(self):
+        user_id = self.user["id"]
+        day = date(2026, 10, 5)
+        self.service.record_event(user_id, "work_start", datetime(2026, 10, 5, 9))
+        with self.assertRaisesRegex(ValueError, "vor der letzten Buchung"):
+            self.service.record_event(user_id, "break_start", datetime(2026, 10, 5, 8))
+        events = self.service.events_for_day(user_id, day)
+        self.assertEqual([event["event_type"] for event in events], ["work_start"])
+        self.assertIsNotNone(datetime.fromisoformat(events[0]["occurred_at"]).utcoffset())
+
     def test_booking_uses_recorded_date_at_midnight(self):
         user_id = self.user["id"]
         start = datetime.fromisoformat("2026-10-05T00:00:00+05:00")
