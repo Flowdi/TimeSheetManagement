@@ -660,8 +660,8 @@ class TimeSheetService:
                 raise ValueError("Dieser Sync-Fehler ist nicht mehr offen.")
 
     def events_for_day(self, user_id: int, day: date):
-        start = datetime.combine(day, time.min).astimezone().isoformat()
-        end = datetime.combine(day + timedelta(days=1), time.min).astimezone().isoformat()
+        start = day.isoformat() + "T"
+        end = start + "24"
         return self.db.rows(
             "SELECT * FROM time_events WHERE user_id=? AND occurred_at>=? AND occurred_at<? ORDER BY occurred_at,id",
             (user_id, start, end),
